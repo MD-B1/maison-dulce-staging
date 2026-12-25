@@ -8,8 +8,8 @@
 <meta property="og:title" content="Maison Dulce">
 <meta property="og:description" content="A Taste of Heritage. A Touch of Luxury.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://md-b1.github.io/maison-dulce/">
-<link rel="canonical" href="https://md-b1.github.io/maison-dulce/">
+<meta name="robots" content="noindex,nofollow">
+<!-- Staging: production canonical link removed. -->
 <meta name="theme-color" content="#49383D">
 <link rel="icon" id="fav" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -226,10 +226,11 @@ const B={
  heroImg:"",   // photo path, e.g. "images/hero.jpg"
  aboutImg:""   // photo path for About
 };
-/* Supabase connection. The URL below is your project (utgxewulspzvxkpxjdcf).
+/* Staging Supabase connection. Configured for the staging project only.
    Paste ONLY the public "anon" or "publishable" key into key. NEVER paste a "service_role" or "secret" key here:
    this file is public on GitHub. The page refuses to use a secret key. */
-const SB={url:"https://utgxewulspzvxkpxjdcf.supabase.co",key:"sb_publishable_lbpX6urSgGB3AQaN_LYRWg_M6MnvLEd"};
+const SB={url:"https://oyueqooirkgkyrgxtxlu.supabase.co",key:"sb_publishable_npmniUmaj5wKV1EtvYDcsA_l9S0qyw_"};
+const sbConfigured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(SB.url)&&!!SB.key&&!SB.key.startsWith("sb_secret_");
 /* Admin-only safe preview mode. It reads no live settings and writes nothing. */
 const LOY_SITE_PREVIEW=/[?&]md_preview=1(?:&|$)/.test(location.search);
 let LOY_PREVIEW_CFG=null;
@@ -437,7 +438,8 @@ function about(){return `<section class="sec"><div class="w two"><div>${head(_("
 /* ===== Supabase connection (customer side). Uses ONLY the public key from the settings block. ===== */
 let sb=null;
 const DBS={ready:false,open:false,s:{},prices:{},blocked:[],zones:null,holidays:[],seasons:[]};
-const orderOpen=()=>DBS.ready&&DBS.open===true;
+const STAGING_ORDERING_LOCKED=true;
+const orderOpen=()=>!STAGING_ORDERING_LOCKED&&DBS.ready&&DBS.open===true;
 const isoToday=()=>new Date().toLocaleDateString("en-CA");
 const inDateRange=(d,a,b)=>!!d&&(!a||d>=a)&&(!b||d<=b);
 const vacationIssue=d=>DBS.s.md_vacation_mode===true&&inDateRange(d,DBS.s.md_vacation_start,DBS.s.md_vacation_end);
@@ -454,14 +456,13 @@ function dateIssue(d){if(!d)return"";
  const dw=new Date(d+"T12:00:00").getDay(),days=Array.isArray(DBS.s.md_operating_days)?DBS.s.md_operating_days.map(Number):[0,1,2,3,4,5,6];
  if(!hs.some(x=>!x.closed)&&!days.includes(dw))return _("Maison Dulce does not take orders for that weekday. Please choose another date.","Maison Dulce no toma pedidos para ese día de la semana. Elige otra fecha.");
  return""}
-const keyOk=()=>{const k=SB.key||"";if(!k||/^sb_secret_/.test(k))return false;try{const p=JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));if(p.role&&p.role!=="anon")return false}catch(e){}return true};
+const keyOk=()=>{if(!sbConfigured())return false;const k=SB.key||"";if(!k||/^sb_secret_/.test(k))return false;try{const p=JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));if(p.role&&p.role!=="anon")return false}catch(e){}return true};
 /* Separate session storage key: customer rewards sign-in must never touch the admin session. */
 const loyAuth=(!LOY_SITE_PREVIEW&&SB.url&&keyOk()&&window.supabase)?window.supabase.createClient(SB.url,SB.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"md_loyalty_auth"}}):null;
 /* Customer auth helpers: production links must never use localhost or 127.0.0.1. */
-const AUTH_PROD_ORIGIN="https://shopmaisondulce.com";
-const AUTH_LOCAL=/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
+/* Staging auth redirects use the current staging site origin and base path. */
 const AUTH_NEXT={rewards:"#/rewards",access:"#/rewards/access",account:"#/account"};
-const authBase=()=>AUTH_LOCAL?location.origin:AUTH_PROD_ORIGIN;
+const authBase=()=>location.origin+location.pathname.replace(/[^/]*$/,"").replace(/\/$/,"");
 const authRoute=()=>{try{const p=new URLSearchParams(location.search).get("md_auth_next")||localStorage.getItem("md_auth_next")||"rewards";localStorage.removeItem("md_auth_next");return AUTH_NEXT[p]||"#/rewards"}catch(e){return "#/rewards"}};
 function authRedirectTo(next){const n=AUTH_NEXT[next]?next:"rewards";try{localStorage.setItem("md_auth_next",n)}catch(e){}return authBase()+"/?md_auth_next="+encodeURIComponent(n)}
 function authCallbackParams(){const h=location.hash||"";if(!h)return null;const tail=h.lastIndexOf("#")>0?h.slice(h.lastIndexOf("#")+1):h.slice(1);if(!/access_token=|refresh_token=|error_description=|type=recovery|type=signup|type=magiclink/.test(tail))return null;return new URLSearchParams(tail)}
@@ -489,7 +490,11 @@ async function handleAuthCallback(){
 let LOY_RESEND_UNTIL=0,LOY_TIMER=null;
 function loyStartCountdown(sec){LOY_RESEND_UNTIL=Date.now()+sec*1000;if(LOY_TIMER)clearInterval(LOY_TIMER);const tick=()=>{const b=$("#loyresend");if(!b)return;const left=Math.max(0,Math.ceil((LOY_RESEND_UNTIL-Date.now())/1000));if(left>0){b.disabled=true;b.textContent=_(`Resend code in ${left}s`,`Reenviar código en ${left}s`)}else{b.disabled=false;b.textContent=_("Resend code","Reenviar código");if(LOY_TIMER){clearInterval(LOY_TIMER);LOY_TIMER=null}}};tick();LOY_TIMER=setInterval(tick,1000)}
 const API={
- submitOrder:async p=>{const r=await sb.rpc("submit_order",{p});if(r.error)throw r.error;return r.data},
+ submitOrder:async p=>{
+  if(STAGING_ORDERING_LOCKED||!orderOpen())throw new Error("ordering_closed");
+  if(!sb)throw new Error("not_connected");
+  const r=await sb.rpc("submit_order",{p});if(r.error)throw r.error;return r.data
+ },
  lookupOrder:async(n,e)=>{if(DBS.s.md_customer_lookup_enabled===false)throw new Error("lookup_disabled");const r=await sb.rpc("lookup_order",{p_number:n,p_email:e});if(r.error)throw r.error;let d=r.data;if(d&&sb){try{const s=await sb.rpc("md_order_discount_summary",{p_order_number:n,p_email:e});if(s&&!s.error&&s.data){d=Object.assign({},d,{discount_cents:s.data.discount_cents||0,promo_code:s.data.promo_code||null,adjusted_total_cents:s.data.adjusted_total_cents,referral_discounts:s.data.referral_discounts||[]})}}catch(x){}}return d},
  requestChange:async(n,e,k,m)=>{const r=await sb.rpc("request_order_change",{p_number:n,p_email:e,p_kind:k,p_message:m});if(r.error)throw r.error;return r.data},
  subscribe:async(e,l)=>{if(!sb)throw new Error("not_connected");const r=await sb.rpc("md_newsletter_subscribe",{p_email:e,p_lang:l||"en"});if(r.error)throw r.error;return r.data}
@@ -838,7 +843,7 @@ function loyPhysicalCard(d){
   const aria=reward?({3:"10% OFF",6:"20% OFF",8:"FREE TREAT"})[pos]+" — ":"";
   return `<div class="loycard-stamp${filled?" filled":""}${reward?" reward":""}${new_?" stamp-new":""}" aria-label="${esc(aria+(filled?_("stamp collected","sello reunido"):_("empty stamp","sello vacío")))}">${reward?`<span>${labels[pos]}</span>`:""}${filled?(reward?`<i class="loycheck" aria-hidden="true">✓</i>`:`<b aria-hidden="true">MD</b>`):""}</div>`;
  }).join("");
- return `<div class="loyphysical"><div class="loypaper"><p class="loytag">${_("A LITTLE SWEETNESS GOES A LONG WAY","UN POCO DE DULZURA RECORRE UN LARGO CAMINO")}</p><h3 class="loytitle">MAISON DULCE REWARDS</h3><p class="loycopy">${_("Collect stamps with your qualifying purchases and enjoy a sweet reward on us!","¡Reúne sellos con tus compras que califican y disfruta de una dulce recompensa!")}</p><div class="loycard-stamps" role="img" aria-label="${esc(_("Rewards card","Tarjeta de recompensas"))}: ${cardPos} / 8">${stamps}</div><p class="loyurl">www.shopmaisondulce.com</p></div></div>`;
+ return `<div class="loyphysical"><div class="loypaper"><p class="loytag">${_("A LITTLE SWEETNESS GOES A LONG WAY","UN POCO DE DULZURA RECORRE UN LARGO CAMINO")}</p><h3 class="loytitle">MAISON DULCE REWARDS</h3><p class="loycopy">${_("Collect stamps with your qualifying purchases and enjoy a sweet reward on us!","¡Reúne sellos con tus compras que califican y disfruta de una dulce recompensa!")}</p><div class="loycard-stamps" role="img" aria-label="${esc(_("Rewards card","Tarjeta de recompensas"))}: ${cardPos} / 8">${stamps}</div><p class="loyurl">Staging test site</p></div></div>`;
 }
 function loyalty(){return `<section class="sec"><div class="w" style="max-width:1040px">${head(_("Rewards","Recompensas"),_("Your Maison Dulce Rewards digital card. Ordering as a guest stays available.","Tu tarjeta digital de Maison Dulce Rewards. Hacer pedidos como invitado sigue disponible."))}<div id="loy" style="margin-top:28px"><p class="sm">${_("Loading your rewards…","Cargando tus recompensas…")}</p></div></div></section>`}
 function loyErr(e,ctx){
@@ -1052,4 +1057,3 @@ if(LOY_SITE_PREVIEW){route()}else{handleAuthCallback().catch(()=>false).finally(
 </script>
 </body>
 </html>
-
