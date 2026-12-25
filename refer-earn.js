@@ -4,7 +4,13 @@
    It uses only the additive referral RPCs. It never writes tables or trusts browser totals. */
 (function (root) {
   "use strict";
-  var ORIGIN = "https://shopmaisondulce.com";
+  var ORIGIN = (function () {
+    try {
+      if (!root.location || !root.location.origin) return "";
+      var path = String(root.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
+      return root.location.origin + path;
+    } catch (e) { return ""; }
+  })();
   var CODE_RE = /^[A-Z0-9]{6,20}$/;
   var T = {
     en: {
