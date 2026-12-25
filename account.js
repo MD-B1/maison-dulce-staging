@@ -287,7 +287,7 @@ function rewardCard(dash){
     <h2 class="mda-reward-title">MAISON DULCE REWARDS</h2>
     <p class="mda-reward-copy">${esc(_("Collect stamps with your qualifying purchases and enjoy a sweet reward on us!","¡Reúne sellos con tus compras que califican y disfruta de una dulce recompensa!"))}</p>
     <div class="mda-stamps" role="img" aria-label="${esc(_("Rewards card","Tarjeta de recompensas"))}: ${pos} / 8">${stamps}</div>
-    <p class="mda-reward-url">www.shopmaisondulce.com</p>
+    <p class="mda-reward-url">Staging test site</p>
   </div></div></div>`;
 }
 function renderOverview(d,profile){
